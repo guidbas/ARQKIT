@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARQKIT - Registro Arqueológico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        .camera-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+        }
+        
+        .frame-guide {
+            border: 2px dashed rgba(255, 255, 255, 0.8);
+            position: absolute;
+            top: 20%;
+            left: 10%;
+            right: 10%;
+            bottom: 30%;
+        }
+        
+        .status-indicator {
+            transition: all 0.3s ease;
+        }
+        
+        .status-good { color: #10b981; }
+        .status-warning { color: #f59e0b; }
+        .status-error { color: #ef4444; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+    <!-- Home / Projetos Screen -->
+    <div id="homeScreen" class="screen">
+        <div class="bg-gradient-to-br from-slate-700 to-slate-900 text-white p-6">
+            <h1 class="text-2xl font-bold mb-2">ARQKIT</h1>
+            <p class="text-slate-200">Registro Arqueológico de Campo</p>
+        </div>
+        
+        <div class="p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-semibold text-gray-800">Projetos</h2>
+                <div class="flex gap-2">
+                    <button onclick="exportData()" class="px-4 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 transition-colors">
+                        📤 Exportar
+                    </button>
+                    <button onclick="syncData()" class="px-4 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 transition-colors">
+                        🔄 Sincronizar
+                    </button>
+                </div>
+            </div>
+            
+            <div class="space-y-3 mb-6">
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
+                    <h3 class="font-medium text-gray-800">Sítio Arqueológico Serra Verde</h3>
+                    <p class="text-sm text-gray-600 mt-1">12 registros • Última atualização: hoje</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
+                    <h3 class="font-medium text-gray-800">Escavação Urbana Centro</h3>
+                    <p class="text-sm text-gray-600 mt-1">8 registros • Última atualização: ontem</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
+                    <h3 class="font-medium text-gray-800">Prospecção Vale do Rio</h3>
+                    <p class="text-sm text-gray-600 mt-1">3 registros • Última atualização: 2 dias atrás</p>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <button onclick="showNewRecord()" class="bg-orange-600 text-white py-4 rounded-lg font-medium hover:bg-orange-700 transition-colors">
+                    ➕ Novo Registro
+                </button>
+                <button onclick="showRecords()" class="bg-teal-600 text-white py-4 rounded-lg font-medium hover:bg-teal-700 transition-colors">
+                    📋 Ver Registros
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="showExport()" class="bg-slate-600 text-white py-3 rounded-lg font-medium hover:bg-slate-700 transition-colors text-sm">
+                    📤 Exportar
+                </button>
+                <button onclick="showSettings()" class="bg-slate-600 text-white py-3 rounded-lg font-medium hover:bg-slate-700 transition-colors text-sm">
+                    ⚙️ Config
+                </button>
+                <button onclick="showHelp()" class="bg-slate-600 text-white py-3 rounded-lg font-medium hover:bg-slate-700 transition-colors text-sm">
+                    ❓ Ajuda
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Novo Registro Screen -->
+    <div id="recordScreen" class="screen hidden">
+        <div class="bg-gradient-to-br from-orange-600 to-orange-800 text-white p-6">
+            <div class="flex items-center gap-3">
+                <button onclick="showHome()" class="text-white hover:text-orange-200">
+                    ← Voltar
+                </button>
+                <h1 class="text-xl font-bold">Novo Registro</h1>
+            </div>
+        </div>
+        
+        <div class="p-6">
+            <form id="recordForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">ID do Registro</label>
+                    <input type="text" id="recordId" value="ARQ-2024-001" readonly 
+                           class="w-full p-3 bg-gray-100 border border-gray-300 rounded-lg text-gray-600">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Camada / UE</label>
+                    <input type="text" id="layer" placeholder="Ex: Camada II, UE 15" 
+                           class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Tipo de Achado</label>
+                    <select id="findType" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500">
+                        <option value="">Selecione o tipo</option>
+                        <option value="ceramica">🏺 Cerâmica</option>
+                        <option value="litico">🪨 Lítico</option>
+                        <option value="osso">🦴 Osso</option>
+                        <option value="metal">⚙️ Metal</option>
+                        <option value="outro">📦 Outro</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Coordenadas GPS</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="coordinates" placeholder="Obtendo localização..." readonly
+                               class="flex-1 p-3 bg-gray-100 border border-gray-300 rounded-lg text-gray-600">
+                        <button type="button" onclick="getLocation()" 
+                                class="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                            📍 GPS
+                        </button>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Observações</label>
+                    <textarea id="observations" rows="3" placeholder="Descrição detalhada do achado..."
+                              class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"></textarea>
+                </div>
+                
+                <button type="button" onclick="openCamera()" 
+                        class="w-full bg-purple-600 text-white py-4 rounded-lg font-medium hover:bg-purple-700 transition-colors">
+                    📷 Abrir Câmera
+                </button>
+                
+                <button type="submit" 
+                        class="w-full bg-green-600 text-white py-4 rounded-lg font-medium hover:bg-green-700 transition-colors">
+                    💾 Salvar Registro
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Camera Screen -->
+    <div id="cameraScreen" class="screen hidden">
+        <div class="relative h-screen bg-black">
+            <!-- Camera View -->
+            <video id="cameraVideo" class="w-full h-full object-cover" autoplay muted playsinline></video>
+            
+            <!-- Frame Guide Overlay -->
+            <div class="camera-overlay">
+                <div class="frame-guide"></div>
+                <div class="absolute top-4 left-4 right-4 text-white text-center">
+                    <p class="text-sm font-medium mb-2">Posicione o achado dentro da moldura</p>
+                </div>
+            </div>
+            
+            <!-- Status Indicators -->
+            <div class="absolute top-20 left-4 right-4 bg-black bg-opacity-50 rounded-lg p-3">
+                <div class="grid grid-cols-3 gap-2 text-xs text-white">
+                    <div class="text-center">
+                        <div id="scaleStatus" class="status-indicator status-warning">⚠️</div>
+                        <div>Escala</div>
+                    </div>
+                    <div class="text-center">
+                        <div id="focusStatus" class="status-indicator status-good">✅</div>
+                        <div>Nitidez</div>
+                    </div>
+                    <div class="text-center">
+                        <div id="lightStatus" class="status-indicator status-good">✅</div>
+                        <div>Luz</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Camera Controls -->
+            <div class="absolute bottom-0 left-0 right-0 bg-black bg-opacity-70 p-6">
+                <div class="flex justify-center items-center gap-4">
+                    <button onclick="closeCamera()" 
+                            class="px-6 py-3 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors">
+                        ❌ Fechar
+                    </button>
+                    
+                    <button onclick="retakePhoto()" 
+                            class="px-6 py-3 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors">
+                        🔄 Refazer
+                    </button>
+                    
+                    <button onclick="capturePhoto()" 
+                            class="px-8 py-4 bg-red-600 text-white rounded-full text-lg hover:bg-red-700 transition-colors">
+                        📸 Capturar
+                    </button>
+                    
+                    <button onclick="zoomIn()" 
+                            class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                        🔍 Ampliar
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Captured Photo Preview -->
+            <canvas id="photoCanvas" class="hidden"></canvas>
+            <div id="photoPreview" class="hidden absolute inset-0 bg-black flex items-center justify-center">
+                <img id="capturedImage" class="max-w-full max-h-full">
+                <div class="absolute bottom-6 left-6 right-6 flex gap-4">
+                    <button onclick="retakePhoto()" 
+                            class="flex-1 px-6 py-3 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors">
+                        🔄 Refazer
+                    </button>
+                    <button onclick="savePhoto()" 
+                            class="flex-1 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                        ✅ Usar Foto
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detalhes do Achado Screen -->
+    <div id="detailsScreen" class="screen hidden">
+        <div class="bg-gradient-to-br from-purple-600 to-purple-800 text-white p-6">
+            <div class="flex items-center gap-3">
+                <button onclick="showRecords()" class="text-white hover:text-purple-200">
+                    ← Voltar
+                </button>
+                <h1 class="text-xl font-bold">Detalhes do Achado</h1>
+            </div>
+        </div>
+        
+        <div class="p-6 space-y-6">
+            <!-- Photo and AI Analysis -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <div class="aspect-square bg-gray-100 rounded-lg mb-4 flex items-center justify-center">
+                    <img id="detailPhoto" src="" alt="Foto do achado" class="w-full h-full object-cover rounded-lg hidden">
+                    <div id="noPhoto" class="text-gray-400 text-center">
+                        📷<br>Sem foto
+                    </div>
+                </div>
+                
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="text-blue-600">🤖</span>
+                        <h3 class="font-medium text-blue-800">Análise por IA</h3>
+                    </div>
+                    <p class="text-blue-700 mb-3" id="aiSuggestion">Fragmento cerâmico - possível borda de vasilha (confiança: 87%)</p>
+                    <div class="flex gap-2">
+                        <button onclick="acceptAI()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm">
+                            ✅ Aceitar
+                        </button>
+                        <button onclick="correctAI()" class="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors text-sm">
+                            ✏️ Corrigir
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Find Information -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-3">Informações do Achado</h3>
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">ID:</span>
+                        <span id="detailId" class="font-medium">ARQ-2024-001</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Tipo:</span>
+                        <span id="detailType" class="font-medium">🏺 Cerâmica</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Camada/UE:</span>
+                        <span id="detailLayer" class="font-medium">Camada II</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Coordenadas:</span>
+                        <span id="detailCoords" class="font-medium text-xs">-23.550520, -46.633308</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Status da Escala:</span>
+                        <span id="scaleStatusDetail" class="font-medium text-green-600">✅ OK</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Actions -->
+            <div class="space-y-3">
+                <button onclick="generateQR()" class="w-full bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 transition-colors">
+                    📱 Gerar QR Code
+                </button>
+                
+                <button onclick="writeNFC()" class="w-full bg-cyan-600 text-white py-3 rounded-lg hover:bg-cyan-700 transition-colors">
+                    📡 Gravar Etiqueta NFC
+                </button>
+                
+                <button onclick="exportFind()" class="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 transition-colors">
+                    📤 Exportar Achado
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Registros Screen -->
+    <div id="recordsScreen" class="screen hidden">
+        <div class="bg-gradient-to-br from-teal-600 to-teal-800 text-white p-6">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <button onclick="showHome()" class="text-white hover:text-teal-200">
+                        ← Voltar
+                    </button>
+                    <h1 class="text-xl font-bold">Registros</h1>
+                </div>
+                <button onclick="showMap()" class="text-white hover:text-teal-200">
+                    🗺️ Mapa
+                </button>
+            </div>
+        </div>
+        
+        <div class="p-6">
+            <!-- Filters -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
+                <h3 class="font-medium text-gray-800 mb-3">Filtros</h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <select id="typeFilter" onchange="filterRecords()" class="p-2 border border-gray-300 rounded-lg text-sm">
+                        <option value="">Todos os tipos</option>
+                        <option value="ceramica">🏺 Cerâmica</option>
+                        <option value="litico">🪨 Lítico</option>
+                        <option value="osso">🦴 Osso</option>
+                        <option value="metal">⚙️ Metal</option>
+                        <option value="outro">📦 Outro</option>
+                    </select>
+                    
+                    <select id="layerFilter" onchange="filterRecords()" class="p-2 border border-gray-300 rounded-lg text-sm">
+                        <option value="">Todas as camadas</option>
+                        <option value="Camada I">Camada I</option>
+                        <option value="Camada II">Camada II</option>
+                        <option value="Camada III">Camada III</option>
+                        <option value="UE 15">UE 15</option>
+                        <option value="UE 20">UE 20</option>
+                    </select>
+                </div>
+            </div>
+            
+            <!-- Records List -->
+            <div id="recordsList" class="space-y-3">
+                <!-- Sample records will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Mapa Offline Screen -->
+    <div id="mapScreen" class="screen hidden">
+        <div class="bg-gradient-to-br from-emerald-600 to-emerald-800 text-white p-6">
+            <div class="flex items-center gap-3">
+                <button onclick="showRecords()" class="text-white hover:text-emerald-200">
+                    ← Voltar
+                </button>
+                <h1 class="text-xl font-bold">Mapa dos Achados</h1>
+            </div>
+        </div>
+        
+        <div class="relative h-screen">
+            <!-- Map Container -->
+            <div id="mapContainer" class="w-full h-full bg-green-100 relative overflow-hidden">
+                <!-- Grid background -->
+                <svg class="absolute inset-0 w-full h-full" style="background-image: url('data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 20 20\"><rect width=\"20\" height=\"20\" fill=\"%23f0fdf4\"/><path d=\"M0 0h20v1H0zM0 0v20h1V0z\" fill=\"%23bbf7d0\"/></svg>')">
+                </svg>
+                
+                <!-- Map Points -->
+                <div id="mapPoints" class="absolute inset-0">
+                    <!-- Points will be dynamically added here -->
+                </div>
+                
+                <!-- Legend -->
+                <div class="absolute top-4 right-4 bg-white rounded-lg shadow-lg p-3 text-sm">
+                    <h4 class="font-medium text-gray-800 mb-2">Legenda</h4>
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 bg-orange-500 rounded-full"></div>
+                            <span>Cerâmica</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 bg-gray-500 rounded-full"></div>
+                            <span>Lítico</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                            <span>Osso</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 bg-blue-500 rounded-full"></div>
+                            <span>Metal</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 bg-purple-500 rounded-full"></div>
+                            <span>Outro</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Zoom Controls -->
+                <div class="absolute bottom-20 right-4 flex flex-col gap-2">
+                    <button onclick="zoomMapIn()" class="w-10 h-10 bg-white rounded-lg shadow-lg flex items-center justify-center hover:bg-gray-50">
+                        ➕
+                    </button>
+                    <button onclick="zoomMapOut()" class="w-10 h-10 bg-white rounded-lg shadow-lg flex items-center justify-center hover:bg-gray-50">
+                        ➖
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Exportar / Sincronizar Screen -->
+    <div id="exportScreen" class="screen hidden">
+        <div class="bg-gradient-to-br from-slate-700 to-slate-900 text-white p-6">
+            <div class="flex items-center gap-3">
+                <button onclick="showHome()" class="text-white hover:text-slate-200">
+                    ← Voltar
+                </button>
+                <h1 class="text-xl font-bold">Exportar / Sincronizar</h1>
+            </div>
+        </div>
+        
+        <div class="p-6 space-y-6">
+            <!-- Export Summary -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-3">Resumo dos Dados</h3>
+                <div class="grid grid-cols-2 gap-4 text-sm">
+                    <div class="text-center p-3 bg-slate-50 rounded-lg">
+                        <div class="text-2xl font-bold text-slate-700" id="totalRecords">3</div>
+                        <div class="text-gray-600">Total de Registros</div>
+                    </div>
+                    <div class="text-center p-3 bg-slate-50 rounded-lg">
+                        <div class="text-2xl font-bold text-slate-700" id="totalPhotos">2</div>
+                        <div class="text-gray-600">Fotos Capturadas</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Export Options -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-4">Opções de Exportação</h3>
+                <div class="space-y-3">
+                    <button onclick="exportCSV()" class="w-full flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-slate-50 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">📊</span>
+                            <div class="text-left">
+                                <div class="font-medium text-gray-800">Exportar CSV</div>
+                                <div class="text-sm text-gray-600">Planilha com todos os dados</div>
+                            </div>
+                        </div>
+                        <span class="text-slate-600">→</span>
+                    </button>
+                    
+                    <button onclick="exportGeoJSON()" class="w-full flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-slate-50 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">🗺️</span>
+                            <div class="text-left">
+                                <div class="font-medium text-gray-800">Exportar GeoJSON</div>
+                                <div class="text-sm text-gray-600">Dados geográficos para GIS</div>
+                            </div>
+                        </div>
+                        <span class="text-slate-600">→</span>
+                    </button>
+                    
+                    <button onclick="exportZIP()" class="w-full flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-slate-50 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">📦</span>
+                            <div class="text-left">
+                                <div class="font-medium text-gray-800">Pacote ZIP Completo</div>
+                                <div class="text-sm text-gray-600">Dados + fotos + relatórios</div>
+                            </div>
+                        </div>
+                        <span class="text-slate-600">→</span>
+                    </button>
+                    
+                    <button onclick="shareData()" class="w-full flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-slate-50 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">📤</span>
+                            <div class="text-left">
+                                <div class="font-medium text-gray-800">Compartilhar</div>
+                                <div class="text-sm text-gray-600">Enviar por email ou nuvem</div>
+                            </div>
+                        </div>
+                        <span class="text-slate-600">→</span>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Sync Options -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-4">Sincronização</h3>
+                <div class="space-y-3">
+                    <button onclick="syncCloud()" class="w-full flex items-center justify-between p-4 bg-slate-700 text-white rounded-lg hover:bg-slate-800 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">☁️</span>
+                            <div class="text-left">
+                                <div class="font-medium">Sincronizar com Nuvem</div>
+                                <div class="text-sm text-slate-200">Backup automático dos dados</div>
+                            </div>
+                        </div>
+                        <span class="text-slate-300">→</span>
+                    </button>
+                    
+                    <div class="text-xs text-gray-500 text-center mt-2">
+                        Última sincronização: Nunca
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Configurações Screen -->
+    <div id="settingsScreen" class="screen hidden">
+        <div class="bg-gradient-to-br from-slate-700 to-slate-900 text-white p-6">
+            <div class="flex items-center gap-3">
+                <button onclick="showHome()" class="text-white hover:text-slate-200">
+                    ← Voltar
+                </button>
+                <h1 class="text-xl font-bold">Configurações</h1>
+            </div>
+        </div>
+        
+        <div class="p-6 space-y-6">
+            <!-- Project Settings -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-4">Projeto</h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Projeto Atual</label>
+                        <select class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500 focus:border-slate-500">
+                            <option>Sítio Arqueológico Serra Verde</option>
+                            <option>Escavação Urbana Centro</option>
+                            <option>Prospecção Vale do Rio</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Prefixo dos Registros</label>
+                        <input type="text" value="ARQ" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500 focus:border-slate-500">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- AI Settings -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-4">Inteligência Artificial</h3>
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="font-medium text-gray-800">IA Local Ativada</div>
+                            <div class="text-sm text-gray-600">Classificação automática de achados</div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" checked class="sr-only peer" onchange="toggleAI()">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-600"></div>
+                        </label>
+                    </div>
+                    
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="font-medium text-gray-800">Sugestões Automáticas</div>
+                            <div class="text-sm text-gray-600">Mostrar classificações sugeridas</div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" checked class="sr-only peer">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-600"></div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Camera Settings -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-4">Câmera</h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Resolução das Fotos</label>
+                        <select class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500 focus:border-slate-500">
+                            <option>Alta (4K - 3840x2160)</option>
+                            <option selected>Média (Full HD - 1920x1080)</option>
+                            <option>Baixa (HD - 1280x720)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="font-medium text-gray-800">Verificação de Escala</div>
+                            <div class="text-sm text-gray-600">Detectar escala automaticamente</div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" checked class="sr-only peer">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-600"></div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Privacy Settings -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-4">Privacidade</h3>
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="font-medium text-gray-800">Geolocalização</div>
+                            <div class="text-sm text-gray-600">Capturar coordenadas GPS automaticamente</div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" checked class="sr-only peer" onchange="toggleGPS()">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-600"></div>
+                        </label>
+                    </div>
+                    
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="font-medium text-gray-800">Dados Offline</div>
+                            <div class="text-sm text-gray-600">Manter dados localmente</div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" checked class="sr-only peer">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-600"></div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- App Info -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-4">Sobre o App</h3>
+                <div class="space-y-2 text-sm text-gray-600">
+                    <div class="flex justify-between">
+                        <span>Versão:</span>
+                        <span class="font-medium">1.0.0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Armazenamento usado:</span>
+                        <span class="font-medium">2.3 MB</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Última atualização:</span>
+                        <span class="font-medium">Hoje</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ajuda Rápida Screen -->
+    <div id="helpScreen" class="screen hidden">
+        <div class="bg-gradient-to-br from-slate-700 to-slate-900 text-white p-6">
+            <div class="flex items-center gap-3">
+                <button onclick="showHome()" class="text-white hover:text-slate-200">
+                    ← Voltar
+                </button>
+                <h1 class="text-xl font-bold">Ajuda Rápida</h1>
+            </div>
+        </div>
+        
+        <div class="p-6 space-y-6">
+            <!-- Quick Start -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-4 flex items-center gap-2">
+                    <span class="text-slate-600">🚀</span>
+                    Início Rápido
+                </h3>
+                <div class="space-y-3 text-sm">
+                    <div class="flex gap-3">
+                        <span class="flex-shrink-0 w-6 h-6 bg-slate-600 text-white rounded-full flex items-center justify-center text-xs font-bold">1</span>
+                        <div>
+                            <div class="font-medium text-gray-800">Criar Novo Registro</div>
+                            <div class="text-gray-600">Toque em "Novo Registro" na tela inicial</div>
+                        </div>
+                    </div>
+                    <div class="flex gap-3">
+                        <span class="flex-shrink-0 w-6 h-6 bg-slate-600 text-white rounded-full flex items-center justify-center text-xs font-bold">2</span>
+                        <div>
+                            <div class="font-medium text-gray-800">Preencher Dados</div>
+                            <div class="text-gray-600">Complete as informações básicas do achado</div>
+                        </div>
+                    </div>
+                    <div class="flex gap-3">
+                        <span class="flex-shrink-0 w-6 h-6 bg-slate-600 text-white rounded-full flex items-center justify-center text-xs font-bold">3</span>
+                        <div>
+                            <div class="font-medium text-gray-800">Capturar Foto</div>
+                            <div class="text-gray-600">Use a câmera para documentar o achado</div>
+                        </div>
+                    </div>
+                    <div class="flex gap-3">
+                        <span class="flex-shrink-0 w-6 h-6 bg-slate-600 text-white rounded-full flex items-center justify-center text-xs font-bold">4</span>
+                        <div>
+                            <div class="font-medium text-gray-800">Salvar</div>
+                            <div class="text-gray-600">Confirme para salvar o registro</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Scale Guide -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-4 flex items-center gap-2">
+                    <span class="text-slate-600">📏</span>
+                    Como Usar a Escala
+                </h3>
+                <div class="space-y-4">
+                    <div class="bg-slate-50 rounded-lg p-4">
+                        <div class="text-6xl text-center mb-2">📐</div>
+                        <div class="text-center text-sm text-gray-600">Posicione a escala ao lado do achado</div>
+                    </div>
+                    <div class="space-y-2 text-sm">
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span>Use sempre uma escala métrica (régua ou escala arqueológica)</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span>Posicione a escala no mesmo plano do objeto</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span>Certifique-se de que a escala está visível e legível</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span>O app detectará automaticamente se a escala está presente</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- GPS Guide -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-4 flex items-center gap-2">
+                    <span class="text-slate-600">📍</span>
+                    Capturar Coordenadas
+                </h3>
+                <div class="space-y-4">
+                    <div class="bg-slate-50 rounded-lg p-4">
+                        <div class="text-6xl text-center mb-2">🛰️</div>
+                        <div class="text-center text-sm text-gray-600">GPS automático ao criar registro</div>
+                    </div>
+                    <div class="space-y-2 text-sm">
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span>As coordenadas são capturadas automaticamente</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span>Certifique-se de estar próximo ao achado</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span>Aguarde o sinal GPS estabilizar (pode levar alguns segundos)</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span>Toque no botão GPS para atualizar a localização</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Export Guide -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <h3 class="font-medium text-gray-800 mb-4 flex items-center gap-2">
+                    <span class="text-slate-600">📤</span>
+                    Exportar Dados
+                </h3>
+                <div class="space-y-4">
+                    <div class="bg-slate-50 rounded-lg p-4">
+                        <div class="text-6xl text-center mb-2">💾</div>
+                        <div class="text-center text-sm text-gray-600">Múltiplos formatos de exportação</div>
+                    </div>
+                    <div class="space-y-2 text-sm">
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span><strong>CSV:</strong> Para análise em planilhas</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span><strong>GeoJSON:</strong> Para sistemas GIS</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span><strong>ZIP:</strong> Pacote completo com fotos</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-slate-600">•</span>
+                            <span><strong>Compartilhar:</strong> Envio direto por email</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Tips -->
+            <div class="bg-slate-50 rounded-lg p-4">
+                <h4 class="font-medium text-slate-800 mb-2 flex items-center gap-2">
+                    <span>💡</span>
+                    Dicas Importantes
+                </h4>
+                <div class="space-y-1 text-sm text-slate-700">
+                    <div>• Mantenha o app atualizado para melhor performance</div>
+                    <div>• Faça backup regular dos dados</div>
+                    <div>• Use boa iluminação para fotos de qualidade</div>
+                    <div>• Verifique a bateria antes de ir ao campo</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRecordId = 1;
+        let cameraStream = null;
+        let zoomLevel = 1;
+        let mapZoom = 1;
+        let currentRecord = null;
+        let gpsEnabled = true;
+        let aiEnabled = true;
+        
+        // Sample data for demonstration
+        const sampleRecords = [
+            {
+                id: 'ARQ-2024-001',
+                type: 'ceramica',
+                layer: 'Camada II',
+                coordinates: '-23.550520, -46.633308',
+                observations: 'Fragmento de borda com decoração incisa',
+                timestamp: new Date().toISOString(),
+                photo: null,
+                scaleOk: true,
+                aiClassification: 'Fragmento cerâmico - possível borda de vasilha (confiança: 87%)'
+            },
+            {
+                id: 'ARQ-2024-002',
+                type: 'litico',
+                layer: 'UE 15',
+                coordinates: '-23.550890, -46.633120',
+                observations: 'Lasca de quartzo com retoque',
+                timestamp: new Date().toISOString(),
+                photo: null,
+                scaleOk: false,
+                aiClassification: 'Artefato lítico - lasca retocada (confiança: 92%)'
+            },
+            {
+                id: 'ARQ-2024-003',
+                type: 'osso',
+                layer: 'Camada I',
+                coordinates: '-23.551200, -46.632950',
+                observations: 'Fragmento de osso longo, possivelmente fauna',
+                timestamp: new Date().toISOString(),
+                photo: null,
+                scaleOk: true,
+                aiClassification: 'Fragmento ósseo - fauna de médio porte (confiança: 78%)'
+            }
+        ];
+        
+        // Initialize sample data
+        if (!localStorage.getItem('arqkit_records')) {
+            localStorage.setItem('arqkit_records', JSON.stringify(sampleRecords));
+        }
+        
+        // Navigation functions
+        function showHome() {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById('homeScreen').classList.remove('hidden');
+        }
+        
+        function showNewRecord() {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById('recordScreen').classList.remove('hidden');
+            generateRecordId();
+            if (gpsEnabled) getLocation();
+        }
+        
+        function showRecords() {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById('recordsScreen').classList.remove('hidden');
+            loadRecords();
+        }
+        
+        function showExport() {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById('exportScreen').classList.remove('hidden');
+            updateExportSummary();
+        }
+        
+        function showSettings() {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById('settingsScreen').classList.remove('hidden');
+        }
+        
+        function showHelp() {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById('helpScreen').classList.remove('hidden');
+        }
+        
+        function showDetails(recordId) {
+            const records = JSON.parse(localStorage.getItem('arqkit_records') || '[]');
+            currentRecord = records.find(r => r.id === recordId);
+            
+            if (currentRecord) {
+                document.getElementById('detailId').textContent = currentRecord.id;
+                document.getElementById('detailType').textContent = getTypeIcon(currentRecord.type) + ' ' + getTypeName(currentRecord.type);
+                document.getElementById('detailLayer').textContent = currentRecord.layer;
+                document.getElementById('detailCoords').textContent = currentRecord.coordinates;
+                document.getElementById('scaleStatusDetail').innerHTML = currentRecord.scaleOk ? '✅ OK' : '❌ Sem escala';
+                document.getElementById('scaleStatusDetail').className = currentRecord.scaleOk ? 'font-medium text-green-600' : 'font-medium text-red-600';
+                document.getElementById('aiSuggestion').textContent = currentRecord.aiClassification;
+                
+                if (currentRecord.photo) {
+                    document.getElementById('detailPhoto').src = currentRecord.photo;
+                    document.getElementById('detailPhoto').classList.remove('hidden');
+                    document.getElementById('noPhoto').classList.add('hidden');
+                } else {
+                    document.getElementById('detailPhoto').classList.add('hidden');
+                    document.getElementById('noPhoto').classList.remove('hidden');
+                }
+            }
+            
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById('detailsScreen').classList.remove('hidden');
+        }
+        
+        function showMap() {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById('mapScreen').classList.remove('hidden');
+            loadMapPoints();
+        }
+        
+        function generateRecordId() {
+            const records = JSON.parse(localStorage.getItem('arqkit_records') || '[]');
+            const today = new Date();
+            const year = today.getFullYear();
+            const id = String(records.length + 1).padStart(3, '0');
+            document.getElementById('recordId').value = `ARQ-${year}-${id}`;
+        }
+        
+        // GPS Location
+        function getLocation() {
+            const coordsInput = document.getElementById('coordinates');
+            coordsInput.value = 'Obtendo localização...';
+            
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude.toFixed(6);
+                        const lng = position.coords.longitude.toFixed(6);
+                        coordsInput.value = `${lat}, ${lng}`;
+                    },
+                    (error) => {
+                        coordsInput.value = 'Erro ao obter localização';
+                        console.error('GPS Error:', error);
+                    }
+                );
+            } else {
+                coordsInput.value = 'GPS não disponível';
+            }
+        }
+        
+        // Camera functions
+        async function openCamera() {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById('cameraScreen').classList.remove('hidden');
+            
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' } 
+                });
+                document.getElementById('cameraVideo').srcObject = cameraStream;
+                startCameraChecks();
+            } catch (error) {
+                alert('Erro ao acessar a câmera: ' + error.message);
+                closeCamera();
+            }
+        }
+        
+        function closeCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+            document.getElementById('photoPreview').classList.add('hidden');
+            showNewRecord();
+        }
+        
+        function startCameraChecks() {
+            // Simulate camera quality checks
+            setInterval(() => {
+                // Scale check (simulated - would need actual image analysis)
+                const scaleStatus = Math.random() > 0.3 ? 'good' : 'warning';
+                updateStatus('scaleStatus', scaleStatus, scaleStatus === 'good' ? '✅' : '⚠️');
+                
+                // Focus check (simulated)
+                const focusStatus = Math.random() > 0.2 ? 'good' : 'error';
+                updateStatus('focusStatus', focusStatus, focusStatus === 'good' ? '✅' : '❌');
+                
+                // Light check (simulated)
+                const lightStatus = Math.random() > 0.1 ? 'good' : 'warning';
+                updateStatus('lightStatus', lightStatus, lightStatus === 'good' ? '✅' : '⚠️');
+            }, 2000);
+        }
+        
+        function updateStatus(elementId, status, icon) {
+            const element = document.getElementById(elementId);
+            element.className = `status-indicator status-${status}`;
+            element.textContent = icon;
+        }
+        
+        function capturePhoto() {
+            const video = document.getElementById('cameraVideo');
+            const canvas = document.getElementById('photoCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0);
+            
+            const imageData = canvas.toDataURL('image/jpeg', 0.8);
+            document.getElementById('capturedImage').src = imageData;
+            document.getElementById('photoPreview').classList.remove('hidden');
+        }
+        
+        function retakePhoto() {
+            document.getElementById('photoPreview').classList.add('hidden');
+        }
+        
+        function savePhoto() {
+            alert('Foto salva com sucesso!');
+            closeCamera();
+        }
+        
+        function zoomIn() {
+            zoomLevel = Math.min(zoomLevel + 0.5, 3);
+            const video = document.getElementById('cameraVideo');
+            video.style.transform = `scale(${zoomLevel})`;
+        }
+        
+        // Records management
+        function loadRecords() {
+            const records = JSON.parse(localStorage.getItem('arqkit_records') || '[]');
+            const recordsList = document.getElementById('recordsList');
+            
+            recordsList.innerHTML = '';
+            
+            records.forEach(record => {
+                const recordElement = createRecordElement(record);
+                recordsList.appendChild(recordElement);
+            });
+        }
+        
+        function createRecordElement(record) {
+            const div = document.createElement('div');
+            div.className = 'bg-white rounded-lg shadow-sm border border-gray-200 p-4 cursor-pointer hover:shadow-md transition-shadow';
+            div.onclick = () => showDetails(record.id);
+            
+            div.innerHTML = `
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center text-2xl">
+                        ${record.photo ? '📷' : getTypeIcon(record.type)}
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex items-center justify-between mb-1">
+                            <h3 class="font-medium text-gray-800">${record.id}</h3>
+                            <span class="text-xs px-2 py-1 rounded-full ${record.scaleOk ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                ${record.scaleOk ? '✅ Escala OK' : '❌ Sem escala'}
+                            </span>
+                        </div>
+                        <p class="text-sm text-gray-600">${getTypeName(record.type)} • ${record.layer}</p>
+                        <p class="text-xs text-gray-500 mt-1">${record.observations.substring(0, 50)}${record.observations.length > 50 ? '...' : ''}</p>
+                    </div>
+                </div>
+            `;
+            
+            return div;
+        }
+        
+        function filterRecords() {
+            const typeFilter = document.getElementById('typeFilter').value;
+            const layerFilter = document.getElementById('layerFilter').value;
+            const records = JSON.parse(localStorage.getItem('arqkit_records') || '[]');
+            
+            const filteredRecords = records.filter(record => {
+                const typeMatch = !typeFilter || record.type === typeFilter;
+                const layerMatch = !layerFilter || record.layer === layerFilter;
+                return typeMatch && layerMatch;
+            });
+            
+            const recordsList = document.getElementById('recordsList');
+            recordsList.innerHTML = '';
+            
+            filteredRecords.forEach(record => {
+                const recordElement = createRecordElement(record);
+                recordsList.appendChild(recordElement);
+            });
+        }
+        
+        // Map functions
+        function loadMapPoints() {
+            const records = JSON.parse(localStorage.getItem('arqkit_records') || '[]');
+            const mapPoints = document.getElementById('mapPoints');
+            
+            mapPoints.innerHTML = '';
+            
+            records.forEach((record, index) => {
+                const point = createMapPoint(record, index);
+                mapPoints.appendChild(point);
+            });
+        }
+        
+        function createMapPoint(record, index) {
+            const div = document.createElement('div');
+            div.className = 'absolute w-4 h-4 rounded-full cursor-pointer transform -translate-x-2 -translate-y-2 hover:scale-125 transition-transform';
+            div.style.backgroundColor = getTypeColor(record.type);
+            div.style.left = `${30 + (index * 15) % 60}%`;
+            div.style.top = `${25 + (index * 12) % 50}%`;
+            div.onclick = () => showDetails(record.id);
+            
+            // Tooltip
+            div.title = `${record.id} - ${getTypeName(record.type)}`;
+            
+            return div;
+        }
+        
+        function zoomMapIn() {
+            mapZoom = Math.min(mapZoom * 1.2, 3);
+            const mapContainer = document.getElementById('mapContainer');
+            mapContainer.style.transform = `scale(${mapZoom})`;
+        }
+        
+        function zoomMapOut() {
+            mapZoom = Math.max(mapZoom / 1.2, 0.5);
+            const mapContainer = document.getElementById('mapContainer');
+            mapContainer.style.transform = `scale(${mapZoom})`;
+        }
+        
+        // Details screen functions
+        function acceptAI() {
+            alert('Classificação da IA aceita!');
+        }
+        
+        function correctAI() {
+            const newClassification = prompt('Digite a classificação correta:', currentRecord?.aiClassification || '');
+            if (newClassification) {
+                document.getElementById('aiSuggestion').textContent = newClassification;
+                alert('Classificação corrigida!');
+            }
+        }
+        
+        function generateQR() {
+            alert('QR Code gerado! (Funcionalidade simulada)');
+        }
+        
+        function writeNFC() {
+            alert('Etiqueta NFC gravada! (Funcionalidade simulada)');
+        }
+        
+        function exportFind() {
+            if (currentRecord) {
+                const dataStr = JSON.stringify(currentRecord, null, 2);
+                alert('Achado exportado!\n\n' + dataStr.substring(0, 200) + '...');
+            }
+        }
+        
+        // Utility functions
+        function getTypeIcon(type) {
+            const icons = {
+                'ceramica': '🏺',
+                'litico': '🪨',
+                'osso': '🦴',
+                'metal': '⚙️',
+                'outro': '📦'
+            };
+            return icons[type] || '📦';
+        }
+        
+        function getTypeName(type) {
+            const names = {
+                'ceramica': 'Cerâmica',
+                'litico': 'Lítico',
+                'osso': 'Osso',
+                'metal': 'Metal',
+                'outro': 'Outro'
+            };
+            return names[type] || 'Outro';
+        }
+        
+        function getTypeColor(type) {
+            const colors = {
+                'ceramica': '#f97316',
+                'litico': '#6b7280',
+                'osso': '#eab308',
+                'metal': '#3b82f6',
+                'outro': '#8b5cf6'
+            };
+            return colors[type] || '#8b5cf6';
+        }
+        
+        // Export functions
+        function updateExportSummary() {
+            const records = JSON.parse(localStorage.getItem('arqkit_records') || '[]');
+            const photosCount = records.filter(r => r.photo).length;
+            
+            document.getElementById('totalRecords').textContent = records.length;
+            document.getElementById('totalPhotos').textContent = photosCount;
+        }
+        
+        function exportCSV() {
+            const records = JSON.parse(localStorage.getItem('arqkit_records') || '[]');
+            
+            if (records.length === 0) {
+                alert('Nenhum registro para exportar!');
+                return;
+            }
+            
+            let csv = 'ID,Tipo,Camada,Coordenadas,Observações,Data,Escala OK,Classificação IA\n';
+            
+            records.forEach(record => {
+                const row = [
+                    record.id,
+                    getTypeName(record.type),
+                    record.layer,
+                    record.coordinates,
+                    record.observations.replace(/,/g, ';'),
+                    new Date(record.timestamp).toLocaleDateString('pt-BR'),
+                    record.scaleOk ? 'Sim' : 'Não',
+                    record.aiClassification.replace(/,/g, ';')
+                ].join(',');
+                csv += row + '\n';
+            });
+            
+            alert('CSV gerado com sucesso!\n\n' + records.length + ' registros exportados.');
+        }
+        
+        function exportGeoJSON() {
+            const records = JSON.parse(localStorage.getItem('arqkit_records') || '[]');
+            
+            if (records.length === 0) {
+                alert('Nenhum registro para exportar!');
+                return;
+            }
+            
+            const geojson = {
+                type: 'FeatureCollection',
+                features: records.map(record => {
+                    const coords = record.coordinates.split(',').map(c => parseFloat(c.trim()));
+                    return {
+                        type: 'Feature',
+                        geometry: {
+                            type: 'Point',
+                            coordinates: [coords[1], coords[0]] // lng, lat
+                        },
+                        properties: {
+                            id: record.id,
+                            type: record.type,
+                            layer: record.layer,
+                            observations: record.observations,
+                            timestamp: record.timestamp,
+                            scaleOk: record.scaleOk,
+                            aiClassification: record.aiClassification
+                        }
+                    };
+                })
+            };
+            
+            alert('GeoJSON gerado com sucesso!\n\n' + records.length + ' pontos exportados para GIS.');
+        }
+        
+        function exportZIP() {
+            const records = JSON.parse(localStorage.getItem('arqkit_records') || '[]');
+            
+            if (records.length === 0) {
+                alert('Nenhum registro para exportar!');
+                return;
+            }
+            
+            alert('Pacote ZIP criado com sucesso!\n\nConteúdo:\n• Dados CSV\n• Arquivo GeoJSON\n• ' + records.filter(r => r.photo).length + ' fotos\n• Relatório PDF');
+        }
+        
+        function shareData() {
+            const records = JSON.parse(localStorage.getItem('arqkit_records') || '[]');
+            
+            if (records.length === 0) {
+                alert('Nenhum registro para compartilhar!');
+                return;
+            }
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Dados ARQKIT',
+                    text: `Compartilhando ${records.length} registros arqueológicos`,
+                    url: window.location.href
+                });
+            } else {
+                alert('Dados preparados para compartilhamento!\n\nEnvie por:\n• Email\n• WhatsApp\n• Google Drive\n• Dropbox');
+            }
+        }
+        
+        function syncCloud() {
+            alert('Conectando com a nuvem...\n\nSincronização iniciada!\n(Esta funcionalidade requer conexão com internet)');
+        }
+        
+        // Settings functions
+        function toggleGPS() {
+            gpsEnabled = !gpsEnabled;
+            alert(gpsEnabled ? 'GPS ativado!' : 'GPS desativado!');
+        }
+        
+        function toggleAI() {
+            aiEnabled = !aiEnabled;
+            alert(aiEnabled ? 'IA ativada!' : 'IA desativada!');
+        }
+        
+        // Data functions
+        function exportData() {
+            showExport();
+        }
+        
+        function syncData() {
+            alert('Sincronização iniciada... (requer conexão)');
+        }
+        
+        // Form submission
+        document.getElementById('recordForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = {
+                id: document.getElementById('recordId').value,
+                layer: document.getElementById('layer').value,
+                type: document.getElementById('findType').value,
+                coordinates: document.getElementById('coordinates').value,
+                observations: document.getElementById('observations').value,
+                timestamp: new Date().toISOString(),
+                photo: null,
+                scaleOk: Math.random() > 0.3, // Simulated
+                aiClassification: generateAIClassification(document.getElementById('findType').value)
+            };
+            
+            // Save to localStorage (offline storage)
+            const records = JSON.parse(localStorage.getItem('arqkit_records') || '[]');
+            records.push(formData);
+            localStorage.setItem('arqkit_records', JSON.stringify(records));
+            
+            alert('Registro salvo com sucesso!');
+            showHome();
+        });
+        
+        function generateAIClassification(type) {
+            const classifications = {
+                'ceramica': 'Fragmento cerâmico - possível borda de vasilha (confiança: 87%)',
+                'litico': 'Artefato lítico - lasca retocada (confiança: 92%)',
+                'osso': 'Fragmento ósseo - fauna de médio porte (confiança: 78%)',
+                'metal': 'Objeto metálico - possível ferramenta (confiança: 85%)',
+                'outro': 'Artefato não classificado - análise manual necessária (confiança: 45%)'
+            };
+            return classifications[type] || 'Classificação pendente';
+        }
+        
+        // Initialize app
+        showHome();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'98340837d52ff264',t:'MTc1ODU2NzQ4OS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
